@@ -1,6 +1,7 @@
 ---
 // Search box, filters panel (languages and tags), sort menu and result count.
 // The behavior lives in src/scripts/project-browser.ts, wired up by Projects.astro.
+import Icon from '../ui/Icon.astro';
 import type { Project } from '../../lib/projects';
 import { useTranslations, type Lang } from '../../i18n/ui';
 
@@ -34,18 +35,7 @@ const chip =
   <div class="flex flex-wrap gap-2">
     <label class="relative w-full sm:w-auto sm:flex-1">
       <span class="sr-only">{t('search.label')}</span>
-      <svg
-        class="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-muted"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z"
-          clip-rule="evenodd"
-        ></path>
-      </svg>
+      <Icon name="search" class="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-muted" />
       <input
         id="search"
         type="search"
@@ -62,39 +52,25 @@ const chip =
       aria-controls="filters-panel"
       class:list={[
         control,
-        'inline-flex flex-1 items-center justify-center gap-2 px-4 text-sm font-medium hover:border-ink/40 aria-expanded:border-ink/60 sm:flex-none',
+        'inline-flex shrink-0 items-center justify-center gap-2 px-4 text-sm font-medium hover:border-ink/40 aria-expanded:border-ink/60',
       ]}
     >
-      <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path
-          fill-rule="evenodd"
-          d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 0 1 .628.74v2.288a2.25 2.25 0 0 1-.659 1.59l-4.682 4.683a2.25 2.25 0 0 0-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 0 1 8 18.25v-5.757a2.25 2.25 0 0 0-.659-1.591L2.659 6.22A2.25 2.25 0 0 1 2 4.629V2.34a.75.75 0 0 1 .628-.74Z"
-          clip-rule="evenodd"
-        ></path>
-      </svg>
+      <Icon name="filter" />
       {t('filters.button')}
       <span id="filters-badge" class="hidden min-w-5 rounded bg-ink px-1.5 text-xs leading-5 text-paper"></span>
     </button>
 
-    <label class="relative flex-1 sm:flex-none">
+    <label class="relative min-w-0 flex-1 sm:flex-none">
       <span class="sr-only">{t('sort.label')}</span>
       <select id="sort" class:list={[control, 'w-full appearance-none pr-10 pl-4 text-sm']}>
         <option value="featured">{t('sort.featured')}</option>
         <option value="updated">{t('sort.updated')}</option>
         <option value="name">{t('sort.name')}</option>
       </select>
-      <svg
+      <Icon
+        name="chevronDown"
         class="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-          clip-rule="evenodd"
-        ></path>
-      </svg>
+      />
     </label>
   </div>
 

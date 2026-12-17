@@ -1,5 +1,6 @@
 ---
 // Top of the page: name, tagline, quick facts and the main actions.
+import Icon from '../ui/Icon.astro';
 import { profile } from '../../config';
 import { useTranslations, type Lang } from '../../i18n/ui';
 
@@ -11,6 +12,11 @@ const { lang } = Astro.props;
 const t = useTranslations(lang);
 const button = 'inline-flex min-h-12 items-center rounded-md border-2 border-ink px-6 font-medium transition-colors';
 const primary = 'bg-ink text-paper hover:border-accent hover:bg-accent';
+// GitHub and LinkedIn as square icon buttons next to the main actions.
+const profiles = [
+  { url: profile.links.linkedin, label: t('links.linkedin'), icon: 'linkedin' as const },
+  { url: profile.links.github, label: t('links.github'), icon: 'github' as const },
+].filter((link) => link.url);
 ---
 
 <section class="pt-20 pb-16 sm:pt-28 sm:pb-24">
@@ -42,5 +48,17 @@ const primary = 'bg-ink text-paper hover:border-accent hover:bg-accent';
     <a href="#contact" class:list={[button, 'hover:border-accent hover:text-accent']}>
       {t('hero.contact')}
     </a>
+    {profiles.map((link) => (
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener me"
+        aria-label={link.label}
+        title={link.label}
+        class="inline-flex size-12 items-center justify-center rounded-md border-2 border-line text-soft transition-colors hover:border-ink hover:text-ink"
+      >
+        <Icon name={link.icon} class="h-5 w-5" />
+      </a>
+    ))}
   </div>
 </section>

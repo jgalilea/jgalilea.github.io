@@ -1,0 +1,25 @@
+---
+// Inline SVG icon from src/lib/icons.ts. Decorative by default: give the link or button
+// around it an accessible name, or pass `label` when the icon stands alone.
+import { icons, type IconName } from '../../lib/icons';
+
+interface Props {
+  name: IconName;
+  class?: string;
+  label?: string;
+}
+
+const { name, class: className = 'h-4 w-4', label } = Astro.props;
+const { viewBox, path } = icons[name];
+---
+
+<svg
+  class={className}
+  viewBox={viewBox}
+  fill="currentColor"
+  aria-hidden={label ? undefined : 'true'}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+>
+  <path fill-rule="evenodd" clip-rule="evenodd" d={path}></path>
+</svg>

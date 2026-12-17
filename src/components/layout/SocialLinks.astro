@@ -1,4 +1,7 @@
 ---
+// Contact links with their icon: the email address is spelled out, the rest go by name.
+import Icon from '../ui/Icon.astro';
+import type { IconName } from '../../lib/icons';
 import { profile } from '../../config';
 import { useTranslations, type Lang } from '../../i18n/ui';
 
@@ -7,16 +10,15 @@ interface Props {
   class?: string;
 }
 
-// Plain text links: the email address is spelled out, the rest go by name.
 const { lang, class: className } = Astro.props;
 const t = useTranslations(lang);
 const { github, linkedin, cv, email } = profile.links;
 
-const links = [
-  { label: email, url: email && `mailto:${email}` },
-  { label: t('links.linkedin'), url: linkedin },
-  { label: t('links.github'), url: github },
-  { label: t('links.cv'), url: cv },
+const links: { label: string; url: string; icon: IconName }[] = [
+  { label: email, url: email && `mailto:${email}`, icon: 'mail' as const },
+  { label: t('links.linkedin'), url: linkedin, icon: 'linkedin' as const },
+  { label: t('links.github'), url: github, icon: 'github' as const },
+  { label: t('links.cv'), url: cv, icon: 'document' as const },
 ].filter((link) => link.url);
 ---
 
@@ -27,8 +29,9 @@ const links = [
         href={link.url}
         target={link.url.startsWith('mailto:') ? undefined : '_blank'}
         rel="noopener me"
-        class="group inline-flex items-center gap-1.5 [overflow-wrap:anywhere] underline-offset-[6px] hover:underline"
+        class="group inline-flex items-center gap-2.5 [overflow-wrap:anywhere] underline-offset-[6px] hover:underline"
       >
+        <Icon name={link.icon} class="h-[1em] w-[1em] shrink-0" />
         {link.label}
         {!link.url.startsWith('mailto:') && (
           <span
