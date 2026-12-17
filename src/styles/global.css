@@ -1,4 +1,62 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/inter-tight';
 
 /* Dark mode follows the `dark` class on <html>, set by the theme switcher. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* A small, quiet palette: paper, ink, one accent. Each token flips in dark mode. */
+:root {
+  --paper: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #17191e;
+  --soft: #3d424c;
+  --muted: #6b7079;
+  --line: #dddbd3;
+  --accent: #1f6b4f;
+}
+
+.dark {
+  --paper: #111214;
+  --surface: #18191c;
+  --ink: #ececea;
+  --soft: #c3c5ca;
+  --muted: #8c9099;
+  --line: #2a2c31;
+  --accent: #74cfa3;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Inter Tight Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* Leaves room for the sticky header when jumping to a section. */
+  scroll-padding-top: 6.5rem;
+}
+
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

@@ -1,0 +1,54 @@
+---
+// Hobby projects synced from GitHub: toolbar plus a grid of cards, featured ones first.
+import ProjectCard from '../projects/ProjectCard.astro';
+import ProjectToolbar from '../projects/ProjectToolbar.astro';
+import { getProjects, GITHUB_USER } from '../../lib/projects';
+import { useTranslations, type Lang } from '../../i18n/ui';
+import { heading, section } from '../../lib/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+// Featured first, then the most recently updated. The browser script keeps this order by default.
+const projects = (await getProjects()).toSorted(
+  (a, b) => Number(b.featured) - Number(a.featured) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+);
+---
+
+<section class={section} aria-labelledby="projects">
+  <p class="text-sm font-medium tracking-wide text-muted uppercase">{t('projects.eyebrow')}</p>
+  <h2 id="projects" class:list={[heading, 'mt-2']}>
+    {t('projects.title')}
+  </h2>
+  <p class="mt-4 max-w-2xl text-muted">
+    {t('projects.intro')}{' '}
+    <a
+      href={`https://github.com/${GITHUB_USER}`}
+      class="font-medium text-ink underline underline-offset-4 hover:text-accent"
+    >
+      github.com/{GITHUB_USER}
+    </a>
+    .
+  </p>
+
+  <ProjectToolbar projects={projects} lang={lang} />
+
+  <div id="grid" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {projects.map((project) => (
+      <ProjectCard project={project} lang={lang} />
+    ))}
+  </div>
+  <p id="empty" class="hidden py-16 text-center text-muted">
+    {t('empty')}
+  </p>
+</section>
+
+<script>
+  import { initProjectBrowser } from '../../scripts/project-browser';
+
+  initProjectBrowser();
+</script>

@@ -1,0 +1,44 @@
+---
+import { profile } from '../../config';
+import { useTranslations, type Lang } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  class?: string;
+}
+
+// Plain text links: the email address is spelled out, the rest go by name.
+const { lang, class: className } = Astro.props;
+const t = useTranslations(lang);
+const { github, linkedin, cv, email } = profile.links;
+
+const links = [
+  { label: email, url: email && `mailto:${email}` },
+  { label: t('links.linkedin'), url: linkedin },
+  { label: t('links.github'), url: github },
+  { label: t('links.cv'), url: cv },
+].filter((link) => link.url);
+---
+
+<ul class:list={['flex flex-wrap gap-x-10 gap-y-3', className]}>
+  {links.map((link) => (
+    <li>
+      <a
+        href={link.url}
+        target={link.url.startsWith('mailto:') ? undefined : '_blank'}
+        rel="noopener me"
+        class="group inline-flex items-center gap-1.5 [overflow-wrap:anywhere] underline-offset-[6px] hover:underline"
+      >
+        {link.label}
+        {!link.url.startsWith('mailto:') && (
+          <span
+            aria-hidden="true"
+            class="text-[0.8em] opacity-60 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          >
+            ↗
+          </span>
+        )}
+      </a>
+    </li>
+  ))}
+</ul>

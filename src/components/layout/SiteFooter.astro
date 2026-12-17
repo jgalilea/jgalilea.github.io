@@ -1,0 +1,33 @@
+---
+// Contact block and copyright, on a dark band at the bottom of the page.
+import SocialLinks from './SocialLinks.astro';
+import { profile } from '../../config';
+import { locales, useTranslations, type Lang } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const updated = new Date().toLocaleDateString(locales[lang], { dateStyle: 'long' });
+---
+
+<footer
+  class="bg-ink text-paper dark:border-t dark:border-line dark:bg-surface dark:text-ink"
+  aria-labelledby="contact"
+>
+  <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+    <h2 id="contact" class="font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-none font-bold tracking-tight">
+      {t('contact.title')}
+    </h2>
+    <p class="mt-6 max-w-xl text-lg opacity-75">{t('contact.text')}</p>
+    <SocialLinks lang={lang} class="mt-10 text-lg font-medium sm:text-xl" />
+    <div class="mt-20 flex flex-col gap-2 text-sm opacity-60 sm:flex-row sm:justify-between">
+      <p>
+        © {new Date().getFullYear()} {profile.name}
+      </p>
+      <p>{t('footer', { date: updated })}</p>
+    </div>
+  </div>
+</footer>

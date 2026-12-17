@@ -1,0 +1,58 @@
+---
+// Sticky header: name, section menu, language and theme switchers.
+import LanguageSwitcher from './LanguageSwitcher.astro';
+import ThemeSwitcher from './ThemeSwitcher.astro';
+import { profile } from '../../config';
+import { useTranslations, type Lang } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const nav = [
+  { href: '#experience', label: t('nav.experience') },
+  { href: '#education', label: t('nav.education') },
+  { href: '#projects', label: t('nav.projects') },
+  { href: '#contact', label: t('nav.contact') },
+];
+---
+
+<a
+  href="#content"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2"
+>
+  {t('skip')}
+</a>
+<header class="sticky top-0 z-30 border-b border-line bg-paper/85 backdrop-blur-md">
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 sm:px-8 md:py-4">
+    <a href="#" class="font-display text-lg font-semibold tracking-tight">
+      {profile.name}
+    </a>
+    <nav
+      aria-label={t('nav.label')}
+      class="order-last -mx-5 flex w-[calc(100%+2.5rem)] [scrollbar-width:none] gap-x-3.5 overflow-x-auto px-5 text-[13.5px] whitespace-nowrap text-soft sm:gap-x-5 sm:text-[15px] md:order-none md:mx-0 md:ml-auto md:w-auto md:gap-x-6 md:px-0"
+    >
+      {nav.map((item) => (
+        <a
+          href={item.href}
+          data-nav-link
+          class="py-1 underline-offset-[6px] transition-colors hover:text-ink aria-[current=true]:text-ink aria-[current=true]:underline"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <div class="ml-auto flex items-center gap-3 md:ml-0">
+      <LanguageSwitcher lang={lang} />
+      <ThemeSwitcher lang={lang} />
+    </div>
+  </div>
+</header>
+
+<script>
+  import { highlightCurrentSection } from '../../scripts/scrollspy';
+
+  highlightCurrentSection(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
+</script>

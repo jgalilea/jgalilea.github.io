@@ -1,0 +1,70 @@
+---
+// The HTML document: metadata, social cards, alternate languages and the scripts that must run
+// before the first paint (language redirect and theme).
+import '../styles/global.css';
+import { defaultLang, homePath, locales, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+}
+
+const { lang, title, description } = Astro.props;
+const pageUrl = new URL(homePath(lang), Astro.site);
+const ogImage = new URL('/og.png', Astro.site);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta property="og:locale" content={locales[lang].replace('-', '_')} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {(Object.keys(locales) as Lang[]).map((code) => (
+      <link rel="alternate" hreflang={code} href={new URL(homePath(code), Astro.site)} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={new URL(homePath(defaultLang), Astro.site)} />
+    {lang === defaultLang && (
+      <script is:inline>
+        // First visit from a non-Spanish browser: send it to the English version.
+        (() => {
+          let saved = null;
+          try {
+            saved = localStorage.getItem('lang');
+          } catch {}
+          const prefersSpanish = navigator.languages.some((l) => l.toLowerCase().startsWith('es'));
+          if (saved === 'en' || (!saved && !prefersSpanish)) location.replace('/en/' + location.search);
+        })();
+      </script>
+    )}
+    <script is:inline>
+      // Apply the saved theme before first paint to avoid a flash.
+      (() => {
+        let theme = 'system';
+        try {
+          theme = localStorage.getItem('theme') ?? 'system';
+        } catch {}
+        const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-paper font-sans text-ink antialiased">
+    <slot />
+  </body>
+</html>

@@ -5,6 +5,7 @@
 
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { chromium, type Browser } from 'playwright';
+import sharp from 'sharp';
 import { FEATURED_TOPIC, GITHUB_USER, HIDDEN_TOPICS, type Project } from '../src/lib/projects.ts';
 import { profile } from '../src/config.ts';
 
@@ -24,6 +25,14 @@ const PREVIEWS_DIR = new URL('../public/previews/', import.meta.url);
 const DATA_FILE = new URL('../src/data/projects.json', import.meta.url);
 const OG_IMAGE = new URL('../public/og.png', import.meta.url);
 const token = process.env.GITHUB_TOKEN;
+// Previews are stored at twice the size of the largest card, so they stay sharp on high-density
+// screens without the browser having to shrink a huge image (which looks jagged).
+// A half-size copy serves small cards and regular-density screens.
+const THUMB = { width: 800, height: 500 };
+const THUMB_SMALL = { width: 400, height: 250 };
+// Outside requests (READMEs can link any host) must not hang the build or fill the memory.
+const TIMEOUT_MS = 20_000;
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 interface Repo {
   name: string;
@@ -32,7 +41,6 @@ interface Repo {
   description: string | null;
   topics?: string[];
   language: string | null;
-  stargazers_count: number;
   pushed_at: string;
   fork: boolean;
   archived: boolean;
@@ -48,10 +56,50 @@ function headers(accept = 'application/vnd.github+json'): HeadersInit {
   };
 }
 
+/** `fetch` with a time limit. */
+function get(url: string | URL, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+/** Reads an image response, or returns null if it is too big to be a screenshot. */
+async function readImage(res: Response): Promise<Buffer | null> {
+  if (Number(res.headers.get('content-length')) > MAX_IMAGE_BYTES) return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  return bytes.length > MAX_IMAGE_BYTES ? null : bytes;
+}
+
+/** Only web addresses are worth linking or screenshotting. */
+function webUrl(value: string | null): string | null {
+  try {
+    const url = new URL(value?.trim() ?? '');
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves a preview as resized WebP thumbnails (`name.webp` and `name-400.webp`) and returns the
+ * main file name.
+ */
+async function saveThumbnail(repo: Repo, image: Buffer): Promise<string> {
+  const base = repo.name.toLowerCase();
+  for (const [size, suffix] of [
+    [THUMB, ''],
+    [THUMB_SMALL, '-400'],
+  ] as const) {
+    await sharp(image)
+      .resize({ ...size, fit: 'cover', position: 'top', kernel: 'lanczos3' })
+      .webp({ quality: 85 })
+      .toFile(new URL(`${base}${suffix}.webp`, PREVIEWS_DIR).pathname);
+  }
+  return `${base}.webp`;
+}
+
 async function fetchAll(path: string): Promise<Repo[]> {
   const repos: Repo[] = [];
   for (let page = 1; ; page++) {
-    const res = await fetch(`${API}${path}&per_page=100&page=${page}`, { headers: headers() });
+    const res = await get(`${API}${path}&per_page=100&page=${page}`, { headers: headers() });
     if (!res.ok) throw new Error(`GitHub API ${res.status} on ${path}: ${await res.text()}`);
     const batch: Repo[] = await res.json();
     repos.push(...batch);
@@ -91,7 +139,7 @@ async function getRepos(): Promise<Repo[]> {
 /** Looks for a preview image committed to the repo, at its root or in .github/. */
 async function downloadPreviewFile(repo: Repo): Promise<string | null> {
   for (const dir of ['', '.github']) {
-    const res = await fetch(`${API}/repos/${repo.owner.login}/${repo.name}/contents/${dir}`, {
+    const res = await get(`${API}/repos/${repo.owner.login}/${repo.name}/contents/${dir}`, {
       headers: headers(),
     });
     if (!res.ok) continue;
@@ -99,14 +147,11 @@ async function downloadPreviewFile(repo: Repo): Promise<string | null> {
     const file = Array.isArray(entries) && entries.find((e) => e.type === 'file' && PREVIEW_FILE.test(e.name));
     if (!file) continue;
 
-    const raw = await fetch(`${API}/repos/${repo.owner.login}/${repo.name}/contents/${file.path}`, {
+    const raw = await get(`${API}/repos/${repo.owner.login}/${repo.name}/contents/${file.path}`, {
       headers: headers('application/vnd.github.raw+json'),
     });
-    if (!raw.ok) continue;
-    const ext = file.name.split('.').pop()!.toLowerCase();
-    const name = `${repo.name.toLowerCase()}.${ext}`;
-    await writeFile(new URL(name, PREVIEWS_DIR), Buffer.from(await raw.arrayBuffer()));
-    return name;
+    const bytes = raw.ok ? await readImage(raw) : null;
+    if (bytes) return saveThumbnail(repo, bytes);
   }
   return null;
 }
@@ -122,7 +167,7 @@ function imageExtension(bytes: Buffer): string | null {
 /** Uses the first real image of the README, which is usually a screenshot of the project. */
 async function downloadReadmeImage(repo: Repo): Promise<string | null> {
   const contents = `${API}/repos/${repo.owner.login}/${repo.name}/contents/`;
-  const res = await fetch(`${API}/repos/${repo.owner.login}/${repo.name}/readme`, { headers: headers() });
+  const res = await get(`${API}/repos/${repo.owner.login}/${repo.name}/readme`, { headers: headers() });
   if (!res.ok) return null;
   const readme: { path: string; content: string } = await res.json();
   const text = Buffer.from(readme.content, 'base64')
@@ -136,32 +181,27 @@ async function downloadReadmeImage(repo: Repo): Promise<string | null> {
     // Relative paths go through the API, which also works for private repos.
     // The token must stay out of requests to any other host.
     const fromRepo = url.href.startsWith(contents);
-    const raw = await fetch(url, fromRepo ? { headers: headers('application/vnd.github.raw+json') } : {}).catch(
+    if (!fromRepo && url.protocol !== 'https:') continue;
+    const raw = await get(url, fromRepo ? { headers: headers('application/vnd.github.raw+json') } : {}).catch(
       () => null,
     );
-    if (!raw?.ok) continue;
-    const bytes = Buffer.from(await raw.arrayBuffer());
-    const ext = imageExtension(bytes);
-    if (!ext) continue;
-    const name = `${repo.name.toLowerCase()}.${ext}`;
-    await writeFile(new URL(name, PREVIEWS_DIR), bytes);
-    return name;
+    const bytes = raw?.ok ? await readImage(raw).catch(() => null) : null;
+    if (!bytes || !imageExtension(bytes)) continue;
+    return saveThumbnail(repo, bytes);
   }
   return null;
 }
 
 /** Takes a screenshot of the project's website. */
-async function screenshot(browser: Browser, repo: Repo): Promise<string | null> {
+async function screenshot(browser: Browser, repo: Repo, homepage: string): Promise<string | null> {
   // A narrow viewport keeps the page readable at card size; double density keeps it sharp.
   const page = await browser.newPage({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 2 });
   try {
-    const response = await page
-      .goto(repo.homepage!, { waitUntil: 'networkidle', timeout: 30_000 })
-      .catch(async () => {
-        // Pages that keep connections open never go idle; settle for the load event.
-        await page.waitForLoadState('load', { timeout: 15_000 });
-        return null;
-      });
+    const response = await page.goto(homepage, { waitUntil: 'networkidle', timeout: 30_000 }).catch(async () => {
+      // Pages that keep connections open never go idle; settle for the load event.
+      await page.waitForLoadState('load', { timeout: 15_000 });
+      return null;
+    });
     await page.waitForTimeout(1_500); // let animations and fonts settle
 
     // Bot checks and failed loads render an empty page: better no image than a blank one.
@@ -169,67 +209,56 @@ async function screenshot(browser: Browser, repo: Repo): Promise<string | null> 
       () => document.body.innerText.trim().length > 0 || !!document.querySelector('img, canvas, svg, video'),
     );
     if (!visible) {
-      console.warn(`  ${repo.homepage} looks empty (HTTP ${response?.status() ?? '?'}, title "${await page.title()}")`);
+      console.warn(`  ${homepage} looks empty (HTTP ${response?.status() ?? '?'}, title "${await page.title()}")`);
       return null;
     }
-    const name = `${repo.name.toLowerCase()}.jpg`;
-    await page.screenshot({ path: new URL(name, PREVIEWS_DIR).pathname, type: 'jpeg', quality: 80 });
-    return name;
+    return saveThumbnail(repo, await page.screenshot({ type: 'png' }));
   } catch (error) {
-    console.warn(`  could not screenshot ${repo.homepage}: ${(error as Error).message.split('\n')[0]}`);
+    console.warn(`  could not screenshot ${homepage}: ${(error as Error).message.split('\n')[0]}`);
     return null;
   } finally {
     await page.close();
   }
 }
 
-/** Renders the image shown when the portfolio link is shared (1200×630). */
-async function renderOgImage(browser: Browser, projects: Project[]) {
-  // Featured projects first, then the rest, as long as they have a preview.
-  const shown = [...projects.filter((p) => p.featured), ...projects.filter((p) => !p.featured)]
-    .filter((p) => p.image)
-    .slice(0, 4);
-  const images = await Promise.all(
-    shown.map(async (p) => {
-      const file = await readFile(new URL(`..${p.image}`, PREVIEWS_DIR));
-      const type = p.image!.endsWith('.png') ? 'png' : p.image!.endsWith('.webp') ? 'webp' : 'jpeg';
-      return `data:image/${type};base64,${file.toString('base64')}`;
-    }),
-  );
-  const languages = [...new Set(projects.map((p) => p.language).filter(Boolean))].slice(0, 4);
+/** Renders the image shown when the portfolio link is shared (1200×630), in the site's style. */
+async function renderOgImage(browser: Browser) {
+  const font = async (pkg: string, file: string) =>
+    (await readFile(new URL(`../node_modules/@fontsource-variable/${pkg}/files/${file}`, import.meta.url))).toString(
+      'base64',
+    );
+  const [display, text] = await Promise.all([
+    font('inter-tight', 'inter-tight-latin-wght-normal.woff2'),
+    font('inter', 'inter-latin-wght-normal.woff2'),
+  ]);
   const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const facts = profile.facts.en
+    .map((f) => `<div><dt>${escape(f.label)}</dt><dd>${escape(f.value)}</dd></div>`)
+    .join('');
 
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await page.setContent(`<!doctype html>
 <html><head><style>
+  @font-face { font-family: Display; src: url(data:font/woff2;base64,${display}) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Text; src: url(data:font/woff2;base64,${text}) format('woff2'); font-weight: 100 900; }
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1200px; height: 630px; overflow: hidden; font-family: system-ui, sans-serif;
-    background: radial-gradient(circle at 15% 20%, #0c4a6e 0, transparent 55%), #020617; color: #f1f5f9; }
-  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px;
-    display: flex; flex-direction: column; justify-content: center; gap: 20px; }
-  .avatar { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #1e293b; }
-  h1 { font-size: 64px; line-height: 1.05; letter-spacing: -0.02em; }
-  .role { font-size: 30px; color: #94a3b8; }
-  .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
-  .pill { padding: 8px 18px; border-radius: 999px; background: #0f172a; border: 1px solid #334155;
-    font-size: 22px; color: #cbd5e1; }
-  .url { font-size: 24px; color: #38bdf8; font-weight: 600; }
-  .shots { position: absolute; left: 640px; top: -40px; display: grid; grid-template-columns: 1fr 1fr;
-    gap: 20px; width: 640px; transform: rotate(-8deg); }
-  .shots img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: top;
-    border-radius: 14px; border: 1px solid #334155; box-shadow: 0 20px 40px #0008; }
-  .shots img:nth-child(even) { margin-top: 80px; }
+  body { width: 1200px; height: 630px; overflow: hidden; padding: 72px; font-family: Text, sans-serif;
+    background: #f6f5f1; color: #17191e; display: flex; flex-direction: column; }
+  .url { font-size: 24px; font-weight: 600; color: #1f6b4f; }
+  h1 { margin-top: auto; font-family: Display, sans-serif; font-size: 120px; line-height: 0.92;
+    letter-spacing: -0.035em; font-weight: 700; }
+  .role { margin-top: 22px; font-size: 34px; color: #3d424c; }
+  dl { margin-top: 44px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 3px solid #17191e; }
+  dl div { padding: 16px 24px 0 0; }
+  dt { font-size: 18px; color: #6b7079; }
+  dd { margin-top: 4px; font-size: 21px; font-weight: 500; line-height: 1.3; }
 </style></head><body>
-  <div class="text">
-    <img class="avatar" src="https://github.com/${GITHUB_USER}.png?size=192">
-    <h1>${escape(profile.name)}</h1>
-    <p class="role">${escape(profile.role.en)} · Portfolio</p>
-    <div class="meta">${languages.map((l) => `<span class="pill">${escape(l!)}</span>`).join('')}</div>
-    <p class="url">${GITHUB_USER.toLowerCase()}.github.io</p>
-  </div>
-  <div class="shots">${images.map((src) => `<img src="${src}">`).join('')}</div>
+  <p class="url">${GITHUB_USER.toLowerCase()}.github.io</p>
+  <h1>${escape(profile.name)}</h1>
+  <p class="role">${escape(profile.role.en)}</p>
+  <dl>${facts}</dl>
 </body></html>`);
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: OG_IMAGE.pathname, type: 'png' });
   await page.close();
   console.log('  og.png rendered');
@@ -246,22 +275,28 @@ async function main() {
   let browser: Browser | undefined;
   const projects: Project[] = [];
   for (const repo of repos) {
-    let image = await downloadPreviewFile(repo);
-    if (!image && repo.homepage?.trim()) {
-      browser ??= await chromium.launch();
-      image = await screenshot(browser, repo);
+    const homepage = webUrl(repo.homepage);
+    let image: string | null = null;
+    // A failing or slow request only costs this repo its preview, never the whole build.
+    try {
+      image = await downloadPreviewFile(repo);
+      if (!image && homepage) {
+        browser ??= await chromium.launch();
+        image = await screenshot(browser, repo, homepage);
+      }
+      image ??= await downloadReadmeImage(repo);
+    } catch (error) {
+      console.warn(`  ${repo.name}: preview failed (${(error as Error).message.split('\n')[0]})`);
     }
-    image ??= await downloadReadmeImage(repo);
     console.log(`  ${repo.name}: ${image ?? 'no preview'}`);
 
     projects.push({
       name: repo.name,
       url: repo.html_url,
-      homepage: repo.homepage?.trim() || null,
+      homepage,
       summary: repo.description?.trim() || null,
       topics: (repo.topics ?? []).filter((t) => !HIDDEN_TOPICS.includes(t)),
       language: repo.language,
-      stars: repo.stargazers_count,
       updatedAt: repo.pushed_at,
       private: repo.private,
       featured: repo.topics?.includes(FEATURED_TOPIC) ?? false,
@@ -269,7 +304,7 @@ async function main() {
     });
   }
   browser ??= await chromium.launch();
-  await renderOgImage(browser, projects);
+  await renderOgImage(browser);
   await browser.close();
 
   await writeFile(DATA_FILE, JSON.stringify(projects, null, 2) + '\n');

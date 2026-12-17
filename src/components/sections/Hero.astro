@@ -1,0 +1,46 @@
+---
+// Top of the page: name, tagline, quick facts and the main actions.
+import { profile } from '../../config';
+import { useTranslations, type Lang } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const button = 'inline-flex min-h-12 items-center rounded-md border-2 border-ink px-6 font-medium transition-colors';
+const primary = 'bg-ink text-paper hover:border-accent hover:bg-accent';
+---
+
+<section class="pt-20 pb-16 sm:pt-28 sm:pb-24">
+  <p class="text-lg text-muted">{t('hero.hello')}</p>
+  <h1 class="mt-3 font-display text-[clamp(3.25rem,10vw,7rem)] leading-[0.92] font-bold tracking-[-0.035em]">
+    {profile.name}
+  </h1>
+  <p class="mt-8 max-w-2xl text-xl leading-relaxed text-soft sm:text-2xl">{profile.tagline[lang]}</p>
+
+  <dl class="mt-14 grid border-t-2 border-ink sm:grid-cols-2 lg:grid-cols-4">
+    {profile.facts[lang].map((fact) => (
+      <div class="border-b border-line py-4 pr-6">
+        <dt class="text-sm text-muted">{fact.label}</dt>
+        <dd class="mt-1 font-medium">{fact.value}</dd>
+      </div>
+    ))}
+  </dl>
+
+  <div class="mt-10 flex flex-wrap gap-4">
+    {profile.links.cv ? (
+      <a href={profile.links.cv} target="_blank" rel="noopener" class:list={[button, primary]}>
+        {t('hero.cv')}
+      </a>
+    ) : (
+      <a href="#experience" class:list={[button, primary]}>
+        {t('hero.experience')}
+      </a>
+    )}
+    <a href="#contact" class:list={[button, 'hover:border-accent hover:text-accent']}>
+      {t('hero.contact')}
+    </a>
+  </div>
+</section>

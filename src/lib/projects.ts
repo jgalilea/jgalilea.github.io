@@ -19,7 +19,6 @@ export interface Project {
   summary: string | null;
   topics: string[];
   language: string | null;
-  stars: number;
   updatedAt: string;
   private: boolean;
   featured: boolean;

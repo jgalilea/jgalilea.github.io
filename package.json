@@ -1,20 +1,30 @@
 {
   "name": "jgalilea.github.io",
-  "type": "module",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "sync": "node scripts/sync-projects.ts",
     "dev": "astro dev",
+    "check": "astro check",
     "build": "npm run sync && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.3.8",
-    "tailwindcss": "^4.3.3"
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.2",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "playwright": "^1.64.1"
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.83.0",
+    "playwright": "^1.66.0",
+    "typescript": "^6.0.3"
   }
 }
