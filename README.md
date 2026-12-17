@@ -132,4 +132,4 @@ The GitHub Actions workflow in `.github/workflows/deploy.yml` builds the site an
 
 ## License
 
-The code is under the [MIT License](LICENSE). The personal content (the texts in `src/config.ts` and `src/cv.ts`, the screenshots in `docs/screenshots/` and the generated `public/og.png`) is © Javier Galilea, all rights reserved. If you build your own portfolio from this repo, replace it with yours.
+The code is under the [MIT License](LICENSE). The personal content is not covered by it: the texts in `src/config.ts` and `src/cv.ts`, the screenshots in `docs/screenshots/` and the generated `public/og.png` are © Javier Galilea, all rights reserved. If you build your own portfolio from this repo, replace them with yours.

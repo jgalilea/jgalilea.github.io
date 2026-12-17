@@ -2,6 +2,9 @@
 // The HTML document: metadata, social cards, alternate languages and the scripts that must run
 // before the first paint (language redirect and theme).
 import '../styles/global.css';
+// The same files the stylesheet uses, so the preloads are reused rather than fetched twice.
+import interTight from '@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2?url';
+import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { defaultLang, homePath, locales, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -21,6 +24,9 @@ const ogImage = new URL('/og.png', Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Start loading the fonts with the page instead of after the stylesheet. -->
+    <link rel="preload" href={interTight} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={inter} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={pageUrl} />

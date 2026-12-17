@@ -34,8 +34,48 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Inter Tight Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Inter Tight Variable', 'Inter Tight Fallback', ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Until the web fonts arrive, text is drawn with a local Arial-like font scaled to Inter's
+ * widths and line heights, so the swap doesn't move anything. The values come from the
+ * fonts' own metrics (average letter width, ascender and descender); Inter Tight is matched
+ * at weight 700 against Arial Bold, since it is only used for headings.
+ */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Helvetica');
+  size-adjust: 106.93%;
+  ascent-override: 90.59%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 600 900;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'),
+    local('Helvetica Bold');
+  size-adjust: 106.93%;
+  ascent-override: 90.59%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Tight Fallback';
+  font-weight: 100 900;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'),
+    local('Helvetica Bold');
+  size-adjust: 95.02%;
+  ascent-override: 101.96%;
+  descent-override: 25.39%;
+  line-gap-override: 0%;
 }
 
 html {
